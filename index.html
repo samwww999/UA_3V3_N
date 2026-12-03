@@ -215,11 +215,11 @@
           <div class="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
             <button id="viewGridBtn"
                     class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 shadow transition">
-              原表 6 欄全覽
+              按系列序
             </button>
             <button id="viewTierBtn"
                     class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition">
-              分數分層表 (7分~0分)
+              按分數排序
             </button>
           </div>
         </div>
@@ -430,7 +430,7 @@
       { score: 'UNRELEASED', title: '未發售 / 待更新', headerBg: '#1f2937', border: '#4b5563' }
     ];
 
-    const STORAGE_KEY = 'ua_3v3_builder_state_v11';
+    const STORAGE_KEY = 'ua_3v3_builder_state_v12';
     const ICON_CACHE_KEY = 'ua_3v3_custom_icons_v2';
 
     let appState = {
@@ -707,7 +707,7 @@
         }
 
         if (summaryEl) {
-          summaryEl.textContent = `原表全覽模式 ｜ 共顯示 ${filtered.length} / ${SERIES_DATA.length} 個作品系列`;
+          summaryEl.textContent = `按系列序 ｜ 共顯示 ${filtered.length} / ${SERIES_DATA.length} 個作品系列`;
         }
       } else {
         let totalDisplayedCards = 0;
@@ -763,7 +763,7 @@
         `;
 
         if (summaryEl) {
-          summaryEl.textContent = `分數分層檢視：各分區獨立對應選取狀態（共 ${totalDisplayedCards} 筆分層項目）`;
+          summaryEl.textContent = `按分數排序：各分區獨立對應選取狀態（共 ${totalDisplayedCards} 筆分層項目）`;
         }
       }
     }
