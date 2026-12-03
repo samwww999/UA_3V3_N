@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UA 3V3分數限制賽 - 牌組分數表單產出器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Oswald:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #0f1117;
+      --bg-panel: #181c26;
+      --bg-card: #141720;
+      --border-subtle: #2b3245;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-main);
+      color: #f3f4f6;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-score {
+      font-family: 'Oswald', 'Noto Sans TC', sans-serif;
+    }
+
+    /* Icon 彩度規則：未選取時為 30%；已選取時為 100% */
+    .card-unselected .art-layer {
+      filter: saturate(30%) brightness(0.68);
+      transition: filter 0.2s ease, transform 0.2s ease;
+    }
+
+    .card-selected .art-layer {
+      filter: saturate(100%) brightness(1.04);
+      transition: filter 0.2s ease, transform 0.2s ease;
+    }
+
+    /* 分數顏色彩度規則：未選取時 30% 彩度，已選取時 100% 彩度 */
+    .score-color-inactive {
+      filter: saturate(30%) brightness(0.82);
+      transition: filter 0.16s ease, transform 0.16s ease;
+    }
+
+    .score-color-active {
+      filter: saturate(100%) brightness(1.05);
+      transition: filter 0.16s ease, transform 0.16s ease;
+    }
+
+    .series-card {
+      position: relative;
+      border-radius: 10px;
+      border: 2px solid #2e3548;
+      background: #13161f;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .series-card:hover {
+      transform: translateY(-2px);
+      border-color: #4f5b7a;
+    }
+
+    .series-card.card-selected {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.5), 0 8px 18px -4px rgba(245, 158, 11, 0.28);
+    }
+
+    /* 外框邊緣角標：絕對定位於卡片外框邊線角落，完全不遮擋角色立繪內部 */
+    .edge-badge-btn {
+      position: absolute;
+      z-index: 25;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      line-height: 1;
+      border: 1.5px solid #374151;
+      background: #11141d;
+      color: #6b7280;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+
+    .edge-badge-btn:hover {
+      transform: scale(1.14);
+      border-color: #9ca3af;
+      color: #e5e7eb;
+    }
+
+    .edge-badge-star {
+      top: -10px;
+      left: -10px;
+    }
+
+    .edge-badge-star.active {
+      background: #f59e0b;
+      border-color: #fef08a;
+      color: #111827;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.85);
+    }
+
+    .edge-badge-heart {
+      bottom: -10px;
+      left: -10px;
+    }
+
+    .edge-badge-heart.active {
+      background: #ef4444;
+      border-color: #fecaca;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+    }
+
+    .color-pill-red { background: #dc2626; color: #ffffff; border: 1px solid #f87171; }
+    .color-pill-yellow { background: #eab308; color: #111827; border: 1px solid #fef08a; }
+    .color-pill-green { background: #16a34a; color: #ffffff; border: 1px solid #4ade80; }
+    .color-pill-blue { background: #0284c7; color: #ffffff; border: 1px solid #38bdf8; }
+    .color-pill-purple { background: #9333ea; color: #ffffff; border: 1px solid #c084fc; }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2f374b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475370;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <header class="sticky top-0 z-40 border-b border-slate-800 bg-[#0f1117]/95 backdrop-blur-md">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-3">
+      <div class="rounded-xl p-3 sm:px-5 sm:py-3 mb-3 flex flex-col md:flex-row items-center justify-between gap-3 shadow-lg"
+           style="background: linear-gradient(90deg, #dc2626 0%, #eab308 28%, #16a34a 52%, #0284c7 76%, #7e22ce 100%);">
+        <div class="flex items-center gap-3">
+          <div class="bg-black/80 text-white font-black px-2.5 py-1 rounded-lg text-sm tracking-wider border border-white/25 shadow">
+            UA 3V3
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-2xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] tracking-wide">
+              3V3分數限制賽 — 牌組分數表單產出器
+            </h1>
+            <p class="text-xs sm:text-sm font-bold text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+              本產出器分數表參考MR.カード 卡牌先生
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <!-- 已隱藏：批次載入 XXX.png -->
+          <label class="hidden cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-lg shadow transition flex items-center gap-1.5 border border-emerald-300/40">
+            <span>📁 批次載入 XXX.png</span>
+            <input type="file" id="batchIconInput" accept="image/*" multiple class="hidden" />
+          </label>
+
+          <!-- 已隱藏：匯入原表裁切頭像 -->
+          <label class="hidden cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold px-3 py-2 rounded-lg shadow transition flex items-center gap-1.5 border border-amber-200/60">
+            <span>✂️ 匯入原表裁切頭像</span>
+            <input type="file" id="sheetCropInput" accept="image/*" class="hidden" />
+          </label>
+
+          <button id="exportPngBtn"
+                  class="bg-slate-950 hover:bg-slate-900 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5 border border-white/30">
+            <span>📸 匯出分數表 PNG</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-[#181c26] border border-slate-700/80 rounded-xl p-2.5 sm:px-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-1 rounded">
+            3V3 隊伍試算
+          </span>
+          <span class="text-xs text-slate-400">點擊卡片右側「顏色分數鈕」可加入隊伍（上限 3 副）：</span>
+          <div id="teamSlotsContainer" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+
+        <div class="flex items-center justify-between lg:justify-end gap-3 border-t lg:border-t-0 border-slate-700/70 pt-2 lg:pt-0">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-400">上限設定：</span>
+            <input type="number" id="teamCapInput" value="12" min="1" max="30"
+                   class="w-14 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-sm font-bold text-center text-amber-300 focus:outline-none focus:border-amber-400" />
+            <span class="text-xs text-slate-400">分</span>
+          </div>
+          <div id="teamTotalDisplay" class="text-sm font-black px-3 py-1 rounded-lg bg-slate-900 border border-slate-700">
+            目前總分：<span class="text-emerald-400 text-base">0</span> / 12
+          </div>
+          <button id="clearTeamBtn" class="text-xs text-slate-400 hover:text-rose-400 underline px-1">
+            清空隊伍
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-3 sm:px-6 pt-4">
+    <section class="bg-[#181c26] border border-slate-800 rounded-xl p-3.5 sm:p-4 mb-5 space-y-3 shadow-md">
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-400">檢視模式：</span>
+          <div class="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
+            <button id="viewGridBtn"
+                    class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 shadow transition">
+              原表 6 欄全覽
+            </button>
+            <button id="viewTierBtn"
+                    class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition">
+              分數分層表 (7分~0分)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="searchInput" placeholder="搜尋作品名稱或三字代碼 (如 CGH、咒術)..."
+                 class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 w-full sm:w-64" />
+
+          <button id="selectAllBtn" class="bg-slate-800 hover:bg-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-600 transition">
+            全選取
+          </button>
+          <button id="deselectAllBtn" class="bg-slate-800 hover:bg-slate-700 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-600 transition">
+            全取消
+          </button>
+          <button id="resetBadgesBtn" class="bg-slate-800 hover:bg-rose-950/70 hover:border-rose-500/50 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-600 transition">
+            清除標記
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-slate-800/80">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-bold text-slate-400 mr-1">標記篩選：</span>
+          <button data-state-filter="ALL" class="state-filter-btn px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500 text-slate-950">
+            全部顯示
+          </button>
+          <button data-state-filter="SELECTED" class="state-filter-btn px-2.5 py-1 rounded-md text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+            ✨ 已選取
+          </button>
+          <button data-state-filter="STAR" class="state-filter-btn px-2.5 py-1 rounded-md text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+            ★ 熟練主力
+          </button>
+          <button data-state-filter="HEART" class="state-filter-btn px-2.5 py-1 rounded-md text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">
+            ♥ 愛用推薦
+          </button>
+        </div>
+      </div>
+
+      <!-- 已隱藏：底部狀態提示列 -->
+      <div class="hidden flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-slate-950/70 px-3 py-2 rounded-lg border border-slate-800/80">
+        <div id="activeFilterSummary">目前顯示全部 64 個作品系列（各分數獨立選取，切換模式不誤帶同作品其他分數）</div>
+        <div id="iconStatusText" class="text-emerald-400 font-medium">圖檔狀態：就緒</div>
+      </div>
+    </section>
+
+    <section id="cardsContainer"></section>
+  </main>
+
+  <!-- 匯出前命名隊伍/表單視窗 -->
+  <div id="titlePromptModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#181c26] border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div>
+        <h3 class="font-black text-lg text-white">命名隊伍 / 產出表單標題</h3>
+        <p class="text-xs text-slate-400 mt-1">可自行輸入隊伍或表單名稱，將顯示於匯出圖片頂部橫幅；留空則使用預設標題。</p>
+      </div>
+      <div>
+        <label for="customExportTitleInput" class="block text-xs font-bold text-amber-300 mb-1.5">
+          隊伍 / 表單名稱
+        </label>
+        <input type="text" id="customExportTitleInput" maxlength="40"
+               placeholder="例如：披薩小隊、我的限制賽牌組..."
+               class="w-full bg-slate-950 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="cancelTitlePromptBtn"
+                class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-lg">
+          取消
+        </button>
+        <button type="button" id="confirmExportTitleBtn"
+                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-lg shadow">
+          產生 PNG 預覽
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS / 通用圖片匯出預覽視窗 -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#181c26] border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-700 flex items-center justify-between">
+        <div>
+          <h3 class="font-black text-base sm:text-lg text-white">3V3分數限制表 匯出預覽</h3>
+          <p class="text-xs text-amber-300">iPhone / iPad 用戶請長按下方圖片選擇「儲存到照片」；電腦版可直接點擊下載按鈕</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="downloadPngLink" download="3V3分數限制表.png"
+             class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-lg shadow transition">
+            ⬇️ 下載 PNG
+          </a>
+          <button id="closeExportModalBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold px-3 py-1.5 rounded-lg">
+            關閉
+          </button>
+        </div>
+      </div>
+      <div class="p-4 overflow-auto flex-1 flex items-center justify-center bg-slate-950">
+        <img id="exportedPreviewImg" alt="3V3分數限制表" class="max-w-full h-auto rounded-lg border border-slate-700 shadow-xl" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SERIES_DATA = [
+      // Row 1
+      { code: 'CGH', name: 'Code Geass 叛逆的魯魯修', row: 0, col: 0, scores: { red: 2, green: 5, blue: 1, purple: 4 } },
+      { code: 'JJK', name: '咒術迴戰', row: 0, col: 1, scores: { red: 1, yellow: 1, blue: 5, purple: 4 } },
+      { code: 'HTR', name: 'Hunter x Hunter 全職獵人', row: 0, col: 2, scores: { yellow: 0, green: 2, blue: 1, purple: 1 } },
+      { code: 'IMS', name: '偶像大師 閃耀色彩', row: 0, col: 3, scores: { red: 3, yellow: 4, blue: 3, purple: 6 } },
+      { code: 'KMY', name: '鬼滅之刃', row: 0, col: 4, scores: { red: 1, yellow: 2, blue: 2, purple: 4 } },
+      { code: 'TOA', name: '破曉傳奇', row: 0, col: 5, scores: { red: 3, blue: 0, purple: 3 } },
+
+      // Row 2
+      { code: 'TSK', name: '關於我轉生變成史萊姆這檔事', row: 1, col: 0, scores: { yellow: 2, green: 4, blue: 3, purple: 3 } },
+      { code: 'BTR', name: '我與機器子', row: 1, col: 1, scores: { yellow: 1, green: 0, blue: 2 } },
+      { code: 'MHA', name: '我的英雄學院', row: 1, col: 2, scores: { red: 2, yellow: 5, green: 1, purple: 2 } },
+      { code: 'GNT', name: '銀魂', row: 1, col: 3, scores: { red: 0, yellow: 1, purple: 2 } },
+      { code: 'BLC', name: 'BLEACH死神 千年血戰篇', row: 1, col: 4, scores: { yellow: 5, green: 5, blue: 6, purple: 7 } },
+      { code: 'BLK', name: '藍色監獄', row: 1, col: 5, scores: { red: 1, yellow: 1, blue: 1 } },
+
+      // Row 3
+      { code: 'TKN', name: '鐵拳7', row: 2, col: 0, scores: { red: 0, blue: 2, purple: 0 } },
+      { code: 'DST', name: 'Dr.STONE 新石紀', row: 2, col: 1, scores: { yellow: 1, green: 2, purple: 0 } },
+      { code: 'SAO', name: 'SAO 刀劍神域', row: 2, col: 2, scores: { yellow: 2, green: 5, blue: 4, purple: 5 } },
+      { code: 'SYN', name: '奇異賢伴 黑色天使', row: 2, col: 3, scores: { red: 1, yellow: 4, purple: 0 } },
+      { code: 'TRK', name: '美食獵人', row: 2, col: 4, scores: { yellow: 0, blue: 0, purple: 0 } },
+      { code: 'NIK', name: '勝利女神：妮姬', row: 2, col: 5, scores: { yellow: 6, green: 4, purple: 5 } },
+
+      // Row 4
+      { code: 'HIQ', name: '排球少年', row: 3, col: 0, scores: { red: 1, yellow: 0, blue: 1 } },
+      { code: 'BCV', name: '黑色五葉草', row: 3, col: 1, scores: { red: 3, green: 2, purple: 1 } },
+      { code: 'YYH', name: '幽遊白書', row: 3, col: 2, scores: { red: 2, green: 3, purple: 4 } },
+      { code: 'GMR', name: '卡美拉：重生', row: 3, col: 3, scores: { green: 0, blue: 1 } },
+      { code: 'AOT', name: '進擊的巨人', row: 3, col: 4, scores: { red: 6, yellow: 4, green: 3, blue: 5 } },
+      { code: 'SHY', name: 'SHY 靦腆英雄', row: 3, col: 5, scores: { red: 4, blue: 3 } },
+
+      // Row 5
+      { code: 'AND', name: '不死不運', row: 4, col: 0, scores: { red: 2, purple: 4 } },
+      { code: 'RLY', name: '超超超超超喜歡你的100個女朋友', row: 4, col: 1, scores: { yellow: 3, green: 4 } },
+      { code: 'GIM', name: '學園偶像大師', row: 4, col: 2, scores: { red: 6, yellow: 6, blue: 6 } },
+      { code: 'KJ8', name: '怪獸8號', row: 4, col: 3, scores: { yellow: 4, green: 4 } },
+      { code: 'KMR', name: '假面騎士', row: 4, col: 4, scores: { red: 5, yellow: 4, green: 6, blue: 5 } },
+      { code: 'ARK', name: '明日方舟', row: 4, col: 5, scores: { red: 4, yellow: 5, blue: 5, purple: 7 } },
+
+      // Row 6
+      { code: 'MMM', name: '魔法少女小圓', row: 5, col: 0, scores: { red: 6, yellow: 7, green: 6, purple: 5 } },
+      { code: 'SNF', name: '香格里拉．開拓異境', row: 5, col: 1, scores: { red: 3, green: 5 } },
+      { code: 'NGR', name: '2.5次元的誘惑', row: 5, col: 2, scores: { yellow: 3, blue: 4 } },
+      { code: 'CGD', name: 'Code Geass 奪回的Rozé', row: 5, col: 3, scores: { yellow: 5, blue: 6 } },
+      { code: 'OPM', name: '一拳超人', row: 5, col: 4, scores: { red: 2, yellow: 3, green: 5 } },
+      { code: 'MCR', name: '「超時空要塞」系列', row: 5, col: 5, scores: { red: 5, yellow: 6, blue: 7, purple: 5 } },
+
+      // Row 7
+      { code: 'FMA', name: '鋼之鍊金術師', row: 6, col: 0, scores: { yellow: 2, blue: 4, purple: 2 } },
+      { code: 'WBK', name: '防風少年', row: 6, col: 1, scores: { yellow: 3, green: 4 } },
+      { code: 'KIN', name: '筋肉人 完美超人始祖篇', row: 6, col: 2, scores: { red: 3, purple: 2 } },
+      { code: 'REZ', name: 'Re：從零開始的異世界生活', row: 6, col: 3, scores: { red: 6, green: 6, blue: 7, purple: 6 } },
+      { code: 'RNK', name: '浪客劍心 -明治劍客浪漫譚-', row: 6, col: 4, scores: { red: 6, blue: 4, purple: 5 } },
+      { code: 'MGS', name: '〈物語〉系列', row: 6, col: 5, scores: { red: 4, yellow: 4, purple: 5 } },
+
+      // Row 8
+      { code: 'SMD', name: '坂本日常', row: 7, col: 0, scores: { yellow: 7, purple: 5 } },
+      { code: 'EVA', name: '福音戰士新劇場版', row: 7, col: 1, scores: { red: 6, yellow: 6, purple: 6 } },
+      { code: 'TLR', name: 'To LOVE 出包王女', row: 7, col: 2, scores: { red: 5, yellow: 5 } },
+      { code: 'TKG', name: '「東京喰種」系列', row: 7, col: 3, scores: { red: 5, yellow: 5, purple: 6 } },
+      { code: 'KGR', name: '神樂鉢', row: 7, col: 4, scores: { red: 5, purple: 6 } },
+      { code: 'KGD', name: '王者天下', row: 7, col: 5, scores: { red: 6, yellow: 6, blue: 5 } },
+
+      // Row 9
+      { code: 'MSS', name: '魔都精兵的奴隸', row: 8, col: 0, scores: { yellow: 5, green: 4 } },
+      { code: 'SLG', name: '我獨自升級', row: 8, col: 1, scores: { yellow: 5, purple: 6 } },
+      { code: 'CSM', name: '鏈鋸人', row: 8, col: 2, scores: { red: 6, purple: 6 } },
+      { code: 'KJN', name: '我想成為影之強者！', row: 8, col: 3, scores: { yellow: 5, purple: 6 } },
+      { code: 'IYS', name: '犬夜叉', row: 8, col: 4, scores: { red: 5, purple: 4 } },
+      { code: 'MST', name: '無職轉生～到了異世界就拿出真本事～', row: 8, col: 5, scores: { green: 7, blue: 6 } },
+
+      // Row 10
+      { code: 'ICG', name: '草莓百分百', row: 9, col: 0, scores: { red: 2, blue: 6, purple: 3 } },
+      { code: 'IMC', name: '偶像大師 灰姑娘女孩', row: 9, col: 1, scores: { red: 5, yellow: 4, blue: 5 } },
+      { code: 'TTG', name: '天元突破紅蓮螺巖', row: 9, col: 2, scores: { red: 7, green: 6 } },
+      { code: 'STG', name: '命運石之門', row: 9, col: 3, scores: { green: 6, blue: 7 } },
+      { code: 'DGM', name: 'D.Gray-man 驅魔少年', row: 9, col: 4, scores: {}, unreleased: true },
+      { code: 'UPD', name: '賽馬娘 Pretty Derby', row: 9, col: 5, scores: {}, unreleased: true },
+
+      // 額外收錄作品（未發售 / 待更新系列）
+      { code: 'MKR', name: '魔法科高校的劣等生', row: 10, col: 0, scores: {}, unreleased: true },
+      { code: 'JBA', name: '[JOJO的奇妙冒險]系列', row: 10, col: 1, scores: {}, unreleased: true },
+      { code: 'SHS', name: '涼宮春日的憂鬱', row: 10, col: 2, scores: {}, unreleased: true },
+      { code: 'SBS', name: '[青春豬頭少年]系列', row: 10, col: 3, scores: {}, unreleased: true }
+    ];
+
+    const COLOR_ORDER = ['red', 'yellow', 'green', 'blue', 'purple'];
+    const COLOR_META = {
+      red:    { label: '紅', pillClass: 'color-pill-red',    hex: '#dc2626', textHex: '#ffffff' },
+      yellow: { label: '黃', pillClass: 'color-pill-yellow', hex: '#eab308', textHex: '#111827' },
+      green:  { label: '綠', pillClass: 'color-pill-green',  hex: '#16a34a', textHex: '#ffffff' },
+      blue:   { label: '藍', pillClass: 'color-pill-blue',   hex: '#0284c7', textHex: '#ffffff' },
+      purple: { label: '紫', pillClass: 'color-pill-purple', hex: '#9333ea', textHex: '#ffffff' }
+    };
+
+    const TIER_LEVELS = [
+      { score: 7, title: '7 分區', headerBg: '#b91c1c', border: '#ef4444' },
+      { score: 6, title: '6 分區', headerBg: '#c2410c', border: '#f97316' },
+      { score: 5, title: '5 分區', headerBg: '#b45309', border: '#f59e0b' },
+      { score: 4, title: '4 分區', headerBg: '#4d7c0f', border: '#84cc16' },
+      { score: 3, title: '3 分區', headerBg: '#047857', border: '#10b981' },
+      { score: 2, title: '2 分區', headerBg: '#0369a1', border: '#0ea5e9' },
+      { score: 1, title: '1 分區', headerBg: '#4338ca', border: '#6366f1' },
+      { score: 0, title: '0 分區', headerBg: '#374151', border: '#9ca3af' },
+      { score: 'UNRELEASED', title: '未發售 / 待更新', headerBg: '#1f2937', border: '#4b5563' }
+    ];
+
+    const STORAGE_KEY = 'ua_3v3_builder_state_v11';
+    const ICON_CACHE_KEY = 'ua_3v3_custom_icons_v2';
+
+    let appState = {
+      viewMode: 'GRID',
+      stateFilter: 'ALL',
+      searchQuery: '',
+      selectedSlots: {},
+      manualSelectedCards: {},
+      starCodes: {},
+      heartCodes: {},
+      teamSlots: [],
+      teamCap: 12,
+      customExportTitle: ''
+    };
+
+    let customIconDataUrls = {};
+    const loadedImageElements = {};
+
+    function getSlotKey(code, color, score) {
+      return `${code}_${color}_${score}`;
+    }
+
+    function loadPersistedState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appState = { ...appState, ...parsed };
+        }
+        const savedIcons = localStorage.getItem(ICON_CACHE_KEY);
+        if (savedIcons) {
+          customIconDataUrls = JSON.parse(savedIcons);
+        }
+      } catch (e) {
+        console.warn('讀取本機快取失敗:', e);
+      }
+    }
+
+    function savePersistedState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('儲存狀態失敗:', e);
+      }
+    }
+
+    function saveCustomIcons() {
+      try {
+        localStorage.setItem(ICON_CACHE_KEY, JSON.stringify(customIconDataUrls));
+      } catch (e) {
+        console.warn('圖片快取容量已滿，僅保留於本次工作階段記憶體中:', e);
+      }
+    }
+
+    function isSlotSelected(code, color, score) {
+      return !!(appState.selectedSlots && appState.selectedSlots[getSlotKey(code, color, score)]);
+    }
+
+    function isIconFullSaturation(code, tierKey = null) {
+      const series = SERIES_DATA.find(s => s.code === code);
+      if (!series) return false;
+
+      if (tierKey !== null) {
+        if (tierKey === 'UNRELEASED') {
+          return !!(appState.manualSelectedCards && appState.manualSelectedCards[code]);
+        }
+        const targetScore = Number(tierKey);
+        const tierColors = getMatchingColors(series, targetScore);
+        return tierColors.some(color => isSlotSelected(code, color, targetScore));
+      }
+
+      if (appState.manualSelectedCards && appState.manualSelectedCards[code]) return true;
+      const allColors = getMatchingColors(series, 'ALL');
+      return allColors.some(color => isSlotSelected(code, color, series.scores[color]));
+    }
+
+    function getMatchingColors(series, targetScore = 'ALL') {
+      if (series.unreleased) return [];
+      return COLOR_ORDER.filter(color => {
+        if (series.scores[color] === undefined) return false;
+        const val = series.scores[color];
+        return (targetScore === 'ALL') || (typeof targetScore === 'number' && val === targetScore);
+      });
+    }
+
+    function doesSeriesMatchFilters(series) {
+      if (appState.searchQuery.trim() !== '') {
+        const q = appState.searchQuery.trim().toLowerCase();
+        const hitCode = series.code.toLowerCase().includes(q);
+        const hitName = series.name.toLowerCase().includes(q);
+        if (!hitCode && !hitName) return false;
+      }
+
+      if (appState.stateFilter === 'SELECTED' && !isIconFullSaturation(series.code, null)) return false;
+      if (appState.stateFilter === 'STAR' && !appState.starCodes[series.code]) return false;
+      if (appState.stateFilter === 'HEART' && !appState.heartCodes[series.code]) return false;
+
+      return true;
+    }
+
+    function getIconSrc(code) {
+      if (customIconDataUrls[code]) {
+        return customIconDataUrls[code];
+      }
+      return `${code}.png`;
+    }
+
+    function handleIconLoadSuccess(imgEl, code) {
+      imgEl.style.display = 'block';
+      const fallbackEl = imgEl.nextElementSibling;
+      if (fallbackEl) fallbackEl.style.display = 'none';
+      loadedImageElements[code] = imgEl;
+    }
+
+    function handleIconLoadError(imgEl, code) {
+      imgEl.style.display = 'none';
+      const fallbackEl = imgEl.nextElementSibling;
+      if (fallbackEl) fallbackEl.style.display = 'flex';
+    }
+
+    function getGradientForCode(code) {
+      let hash = 0;
+      for (let i = 0; i < code.length; i++) {
+        hash = code.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const hue1 = Math.abs(hash % 360);
+      const hue2 = (hue1 + 48) % 360;
+      return `linear-gradient(135deg, hsl(${hue1}, 55%, 24%) 0%, hsl(${hue2}, 65%, 14%) 100%)`;
+    }
+
+    function createCardHTML(series, options = {}) {
+      const code = series.code;
+      const tierKey = options.tierKey !== undefined ? options.tierKey : null;
+      const isFullSat = isIconFullSaturation(code, tierKey);
+      const isStar = !!appState.starCodes[code];
+      const isHeart = !!appState.heartCodes[code];
+
+      const overrideScore = options.overrideScore !== undefined ? options.overrideScore : 'ALL';
+      const visibleColors = getMatchingColors(series, overrideScore);
+      const tierArg = tierKey === null ? 'null' : `'${tierKey}'`;
+
+      let pillsHTML = '';
+      if (series.unreleased) {
+        pillsHTML = `
+          <div class="w-8 sm:w-9 h-full flex items-center justify-center bg-slate-800/95 border-l border-slate-700 text-[11px] font-black text-slate-300 tracking-tighter score-color-inactive"
+               style="writing-mode: vertical-rl;">
+            未發售
+          </div>
+        `;
+      } else {
+        const pillItems = visibleColors.map(color => {
+          const meta = COLOR_META[color];
+          const sc = series.scores[color];
+          const inTeam = appState.teamSlots.some(s => s.code === code && s.color === color && s.score === sc);
+          const colorActive = isSlotSelected(code, color, sc);
+          return `
+            <button type="button"
+                    onclick="event.stopPropagation(); handleScorePillClick('${code}', '${color}', ${sc})"
+                    title="點擊【${series.name} (${meta.label}${sc}分)】：切換選取與 3V3 隊伍"
+                    class="${meta.pillClass} ${colorActive ? 'score-color-active' : 'score-color-inactive'} ${inTeam ? 'ring-2 ring-white scale-105' : 'hover:scale-105'}
+                           w-7 sm:w-8 h-[22px] sm:h-6 rounded font-score font-bold text-xs sm:text-sm flex items-center justify-center shadow-sm transition cursor-pointer">
+              ${sc}
+            </button>
+          `;
+        }).join('');
+
+        pillsHTML = `
+          <div class="w-9 sm:w-10 shrink-0 bg-black/55 border-l border-slate-800/90 py-1 px-1 flex flex-col items-center justify-center gap-1">
+            ${pillItems}
+          </div>
+        `;
+      }
+
+      const iconSrc = getIconSrc(code);
+      const fallbackBg = getGradientForCode(code);
+
+      return `
+        <div class="series-card ${isFullSat ? 'card-selected' : 'card-unselected'} cursor-pointer"
+             onclick="toggleCardSelect('${code}', ${tierArg})"
+             title="${series.name} (${code}) — 點擊切換選取狀態">
+
+          <button type="button"
+                  onclick="event.stopPropagation(); toggleStarBadge('${code}')"
+                  title="熟練 / 主力標記"
+                  class="edge-badge-btn edge-badge-star ${isStar ? 'active' : ''}">
+            ★
+          </button>
+
+          <button type="button"
+                  onclick="event.stopPropagation(); toggleHeartBadge('${code}')"
+                  title="愛用 / 推薦標記"
+                  class="edge-badge-btn edge-badge-heart ${isHeart ? 'active' : ''}">
+            ♥
+          </button>
+
+          <div class="rounded-[8px] overflow-hidden flex items-stretch h-[92px] sm:h-[104px]">
+            <div class="relative flex-1 min-w-0 bg-slate-900 overflow-hidden">
+              <img src="${iconSrc}"
+                   alt="${code}"
+                   crossOrigin="anonymous"
+                   onload="handleIconLoadSuccess(this, '${code}')"
+                   onerror="handleIconLoadError(this, '${code}')"
+                   class="art-layer w-full h-full object-cover object-center" />
+
+              <div class="art-layer w-full h-full hidden flex-col items-center justify-center p-1.5 text-center"
+                   style="background: ${fallbackBg};">
+                <span class="font-score text-lg sm:text-xl font-bold tracking-wider text-white/95 drop-shadow">
+                  ${code}
+                </span>
+                <span class="text-[10px] text-white/75 line-clamp-2 leading-tight mt-0.5 px-1">
+                  ${series.name}
+                </span>
+              </div>
+
+              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-1.5 pt-3 pb-1 pointer-events-none">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[10px] sm:text-[11px] font-bold text-white truncate drop-shadow">
+                    ${series.name}
+                  </span>
+                  <span class="text-[9px] font-score font-bold text-amber-300/90 bg-black/60 px-1 rounded shrink-0">
+                    ${code}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            ${pillsHTML}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFilterControls() {
+      const gridBtn = document.getElementById('viewGridBtn');
+      const tierBtn = document.getElementById('viewTierBtn');
+      if (appState.viewMode === 'GRID') {
+        gridBtn.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 shadow transition';
+        tierBtn.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+      } else {
+        tierBtn.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 shadow transition';
+        gridBtn.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+      }
+
+      document.querySelectorAll('.state-filter-btn').forEach(btn => {
+        const f = btn.getAttribute('data-state-filter');
+        if (f === appState.stateFilter) {
+          btn.className = 'state-filter-btn px-2.5 py-1 rounded-md text-xs font-bold bg-amber-500 text-slate-950 shadow';
+        } else {
+          btn.className = 'state-filter-btn px-2.5 py-1 rounded-md text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+        }
+      });
+    }
+
+    function renderCards() {
+      const container = document.getElementById('cardsContainer');
+      const summaryEl = document.getElementById('activeFilterSummary');
+
+      if (appState.viewMode === 'GRID') {
+        const filtered = SERIES_DATA.filter(doesSeriesMatchFilters);
+
+        if (filtered.length === 0) {
+          container.innerHTML = `
+            <div class="bg-[#181c26] border border-slate-800 rounded-xl p-10 text-center text-slate-400">
+              <p class="text-base font-bold text-slate-200 mb-1">找不到符合目前篩選條件的作品系列</p>
+              <p class="text-xs">請嘗試調整標記篩選或清除關鍵字搜尋。</p>
+            </div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-3.5 pt-1">
+              ${filtered.map(series => createCardHTML(series)).join('')}
+            </div>
+          `;
+        }
+
+        if (summaryEl) {
+          summaryEl.textContent = `原表全覽模式 ｜ 共顯示 ${filtered.length} / ${SERIES_DATA.length} 個作品系列`;
+        }
+      } else {
+        let totalDisplayedCards = 0;
+        const tiersHTML = TIER_LEVELS.map(tier => {
+          const tierKey = String(tier.score);
+          const tierSeries = SERIES_DATA.filter(series => {
+            if (appState.searchQuery.trim() !== '') {
+              const q = appState.searchQuery.trim().toLowerCase();
+              if (!series.code.toLowerCase().includes(q) && !series.name.toLowerCase().includes(q)) return false;
+            }
+            if (appState.stateFilter === 'SELECTED' && !isIconFullSaturation(series.code, tierKey)) return false;
+            if (appState.stateFilter === 'STAR' && !appState.starCodes[series.code]) return false;
+            if (appState.stateFilter === 'HEART' && !appState.heartCodes[series.code]) return false;
+
+            if (tier.score === 'UNRELEASED') {
+              return !!series.unreleased;
+            }
+            if (series.unreleased) return false;
+            const matched = getMatchingColors(series, tier.score);
+            return matched.length > 0;
+          });
+
+          if (tierSeries.length === 0) return '';
+          totalDisplayedCards += tierSeries.length;
+
+          return `
+            <div class="mb-5 rounded-xl overflow-hidden border bg-[#161a24] shadow-lg" style="border-color: ${tier.border}55;">
+              <div class="px-4 py-2 flex items-center justify-between" style="background: ${tier.headerBg};">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-score text-lg sm:text-xl font-black text-white tracking-wide drop-shadow">
+                    ${tier.title}
+                  </span>
+                  <span class="text-xs font-bold bg-black/35 text-white/95 px-2 py-0.5 rounded-full">
+                    ${tierSeries.length} 系列
+                  </span>
+                </div>
+                <span class="text-[11px] text-white/85 hidden sm:inline">
+                  僅對應已選取的分數；同作品其他未選分數不會被帶起
+                </span>
+              </div>
+              <div class="p-3.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-3.5">
+                ${tierSeries.map(series => createCardHTML(series, { overrideScore: tier.score, tierKey })).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.innerHTML = tiersHTML || `
+          <div class="bg-[#181c26] border border-slate-800 rounded-xl p-10 text-center text-slate-400">
+            <p class="text-base font-bold text-slate-200 mb-1">無符合條件的分層資料</p>
+            <p class="text-xs">請調整上方的標記篩選或搜尋條件。</p>
+          </div>
+        `;
+
+        if (summaryEl) {
+          summaryEl.textContent = `分數分層檢視：各分區獨立對應選取狀態（共 ${totalDisplayedCards} 筆分層項目）`;
+        }
+      }
+    }
+
+    function renderTeamBar() {
+      const slotsEl = document.getElementById('teamSlotsContainer');
+      const totalEl = document.getElementById('teamTotalDisplay');
+      const capInput = document.getElementById('teamCapInput');
+      capInput.value = appState.teamCap;
+
+      if (appState.teamSlots.length === 0) {
+        slotsEl.innerHTML = `<span class="text-xs text-slate-500 italic">尚未選擇任何牌組</span>`;
+      } else {
+        slotsEl.innerHTML = appState.teamSlots.map((slot, idx) => {
+          const series = SERIES_DATA.find(s => s.code === slot.code);
+          const meta = COLOR_META[slot.color];
+          return `
+            <div class="inline-flex items-center gap-1.5 bg-slate-900 border border-slate-600 rounded-lg pl-2 pr-1.5 py-1 text-xs shadow">
+              <span class="${meta.pillClass} score-color-active px-1.5 py-0.5 rounded font-score font-bold text-[11px]">
+                ${meta.label}${slot.score}
+              </span>
+              <span class="font-bold text-slate-100 max-w-[110px] truncate">${series ? series.name : slot.code}</span>
+              <button type="button" onclick="removeTeamSlot(${idx})" class="text-slate-400 hover:text-rose-400 font-bold px-1">
+                ✕
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const sum = appState.teamSlots.reduce((acc, item) => acc + item.score, 0);
+      const overCap = sum > appState.teamCap;
+      totalEl.innerHTML = `
+        目前總分：<span class="${overCap ? 'text-rose-400' : 'text-emerald-400'} text-base font-score">${sum}</span> / ${appState.teamCap}
+        ${overCap ? '<span class="ml-1 text-[11px] text-rose-400 font-bold">(超出上限!)</span>' : ''}
+      `;
+    }
+
+    function renderAll() {
+      renderFilterControls();
+      renderTeamBar();
+      renderCards();
+    }
+
+    function selectAllSeries() {
+      SERIES_DATA.forEach(s => {
+        appState.manualSelectedCards[s.code] = true;
+        COLOR_ORDER.forEach(color => {
+          if (s.scores && s.scores[color] !== undefined) {
+            appState.selectedSlots[getSlotKey(s.code, color, s.scores[color])] = true;
+          }
+        });
+      });
+      savePersistedState();
+      renderCards();
+    }
+
+    function deselectAllSeries() {
+      appState.selectedSlots = {};
+      appState.manualSelectedCards = {};
+      savePersistedState();
+      renderCards();
+    }
+
+    function toggleCardSelect(code, tierKey = null) {
+      const series = SERIES_DATA.find(s => s.code === code);
+      if (!series) return;
+
+      if (tierKey !== null) {
+        if (tierKey === 'UNRELEASED') {
+          if (appState.manualSelectedCards[code]) {
+            delete appState.manualSelectedCards[code];
+          } else {
+            appState.manualSelectedCards[code] = true;
+          }
+          savePersistedState();
+          renderCards();
+          return;
+        }
+
+        const targetScore = Number(tierKey);
+        const tierColors = getMatchingColors(series, targetScore);
+        const currentlySelected = isIconFullSaturation(code, tierKey);
+
+        if (currentlySelected) {
+          tierColors.forEach(color => {
+            const key = getSlotKey(code, color, targetScore);
+            delete appState.selectedSlots[key];
+            appState.teamSlots = appState.teamSlots.filter(
+              slot => !(slot.code === code && slot.color === color && slot.score === targetScore)
+            );
+          });
+          const hasAnySlotLeft = getMatchingColors(series, 'ALL').some(
+            c => isSlotSelected(code, c, series.scores[c])
+          );
+          if (!hasAnySlotLeft) {
+            delete appState.manualSelectedCards[code];
+          }
+        } else {
+          tierColors.forEach(color => {
+            appState.selectedSlots[getSlotKey(code, color, targetScore)] = true;
+          });
+        }
+
+        savePersistedState();
+        renderTeamBar();
+        renderCards();
+        return;
+      }
+
+      const currentlySelected = isIconFullSaturation(code, null);
+      if (currentlySelected) {
+        delete appState.manualSelectedCards[code];
+        getMatchingColors(series, 'ALL').forEach(color => {
+          const sc = series.scores[color];
+          delete appState.selectedSlots[getSlotKey(code, color, sc)];
+        });
+        appState.teamSlots = appState.teamSlots.filter(slot => slot.code !== code);
+      } else {
+        appState.manualSelectedCards[code] = true;
+      }
+
+      savePersistedState();
+      renderTeamBar();
+      renderCards();
+    }
+
+    function toggleStarBadge(code) {
+      if (appState.starCodes[code]) {
+        delete appState.starCodes[code];
+      } else {
+        appState.starCodes[code] = true;
+      }
+      savePersistedState();
+      renderCards();
+    }
+
+    function toggleHeartBadge(code) {
+      if (appState.heartCodes[code]) {
+        delete appState.heartCodes[code];
+      } else {
+        appState.heartCodes[code] = true;
+      }
+      savePersistedState();
+      renderCards();
+    }
+
+    function handleScorePillClick(code, color, score) {
+      const series = SERIES_DATA.find(s => s.code === code);
+      if (!series || series.scores[color] !== score) return;
+
+      const slotKey = getSlotKey(code, color, score);
+      const existingIdx = appState.teamSlots.findIndex(
+        s => s.code === code && s.color === color && s.score === score
+      );
+
+      if (isSlotSelected(code, color, score)) {
+        delete appState.selectedSlots[slotKey];
+        if (existingIdx >= 0) {
+          appState.teamSlots.splice(existingIdx, 1);
+        }
+        const hasAnySlotLeft = getMatchingColors(series, 'ALL').some(
+          c => isSlotSelected(code, c, series.scores[c])
+        );
+        if (!hasAnySlotLeft) {
+          delete appState.manualSelectedCards[code];
+        }
+      } else {
+        appState.selectedSlots[slotKey] = true;
+        if (existingIdx < 0) {
+          if (appState.teamSlots.length >= 3) {
+            appState.teamSlots.shift();
+          }
+          appState.teamSlots.push({ code, color, score });
+        }
+      }
+
+      savePersistedState();
+      renderTeamBar();
+      renderCards();
+    }
+
+    function removeTeamSlot(idx) {
+      const removed = appState.teamSlots[idx];
+      appState.teamSlots.splice(idx, 1);
+
+      if (removed) {
+        const { code, color, score } = removed;
+        delete appState.selectedSlots[getSlotKey(code, color, score)];
+        const series = SERIES_DATA.find(s => s.code === code);
+        if (series) {
+          const hasAnySlotLeft = getMatchingColors(series, 'ALL').some(
+            c => isSlotSelected(code, c, series.scores[c])
+          );
+          if (!hasAnySlotLeft) {
+            delete appState.manualSelectedCards[code];
+          }
+        }
+      }
+
+      savePersistedState();
+      renderTeamBar();
+      renderCards();
+    }
+
+    document.getElementById('batchIconInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      let matchedCount = 0;
+      const validCodeSet = new Set(SERIES_DATA.map(s => s.code.toUpperCase()));
+
+      await Promise.all(files.map(file => new Promise((resolve) => {
+        const baseName = file.name.replace(/\.[^/.]+$/, '').trim().toUpperCase();
+        if (!validCodeSet.has(baseName)) {
+          resolve();
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          customIconDataUrls[baseName] = ev.target.result;
+          matchedCount++;
+          resolve();
+        };
+        reader.onerror = () => resolve();
+        reader.readAsDataURL(file);
+      })));
+
+      saveCustomIcons();
+      renderCards();
+      const statusEl = document.getElementById('iconStatusText');
+      if (statusEl) {
+        statusEl.textContent = `已成功載入 ${matchedCount} 張本機圖檔（並快取於瀏覽器）`;
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('sheetCropInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          cropIconsFromReferenceSheet(img);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    function cropIconsFromReferenceSheet(img) {
+      const w = img.width;
+      const h = img.height;
+
+      const gridTop = Math.round(h * 0.106);
+      const gridBottom = Math.round(h * 0.992);
+      const gridLeft = Math.round(w * 0.008);
+      const gridRight = Math.round(w * 0.992);
+
+      const cellW = (gridRight - gridLeft) / 6;
+      const cellH = (gridBottom - gridTop) / 10;
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      let count = 0;
+      SERIES_DATA.forEach(series => {
+        if (series.row >= 10) return;
+        const sx = Math.round(gridLeft + series.col * cellW + cellW * 0.03);
+        const sy = Math.round(gridTop + series.row * cellH + cellH * 0.04);
+        const sw = Math.round(cellW * 0.72);
+        const sh = Math.round(cellH * 0.92);
+
+        canvas.width = 180;
+        canvas.height = 180;
+        ctx.clearRect(0, 0, 180, 180);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 180, 180);
+
+        customIconDataUrls[series.code] = canvas.toDataURL('image/jpeg', 0.88);
+        count++;
+      });
+
+      saveCustomIcons();
+      renderCards();
+      const statusEl = document.getElementById('iconStatusText');
+      if (statusEl) {
+        statusEl.textContent = `已從原圖自動裁切並套用 ${count} 張作品頭像！`;
+      }
+    }
+
+    document.getElementById('exportPngBtn').addEventListener('click', () => {
+      const inputEl = document.getElementById('customExportTitleInput');
+      inputEl.value = appState.customExportTitle || '';
+      document.getElementById('titlePromptModal').classList.remove('hidden');
+      setTimeout(() => inputEl.focus(), 50);
+    });
+
+    document.getElementById('cancelTitlePromptBtn').addEventListener('click', () => {
+      document.getElementById('titlePromptModal').classList.add('hidden');
+    });
+
+    document.getElementById('confirmExportTitleBtn').addEventListener('click', () => {
+      const customTitle = document.getElementById('customExportTitleInput').value.trim();
+      appState.customExportTitle = customTitle;
+      savePersistedState();
+      document.getElementById('titlePromptModal').classList.add('hidden');
+      generateExportImage(customTitle || 'UA 3V3分數限制賽 — 已選取牌組表單');
+    });
+
+    document.getElementById('customExportTitleInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        document.getElementById('confirmExportTitleBtn').click();
+      }
+    });
+
+    function drawRoundedRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function generateExportImage(bannerTitle = 'UA 3V3分數限制賽 — 已選取牌組表單') {
+      const cols = 6;
+      const cardW = 210;
+      const cardH = 114;
+      const gapX = 16;
+      const gapY = 18;
+      const padX = 28;
+      const headerH = 92;
+
+      let sections = [];
+      if (appState.viewMode === 'GRID') {
+        const list = SERIES_DATA.filter(s => doesSeriesMatchFilters(s) && isIconFullSaturation(s.code, null));
+        if (list.length > 0) {
+          sections.push({
+            title: `${bannerTitle} (${list.length} 系列)`,
+            headerBg: '#1e293b',
+            items: list,
+            overrideScore: 'ALL',
+            tierKey: null
+          });
+        }
+      } else {
+        TIER_LEVELS.forEach(tier => {
+          const tierKey = String(tier.score);
+          const items = SERIES_DATA.filter(series => {
+            if (!isIconFullSaturation(series.code, tierKey)) return false;
+            if (appState.searchQuery.trim() !== '') {
+              const q = appState.searchQuery.trim().toLowerCase();
+              if (!series.code.toLowerCase().includes(q) && !series.name.toLowerCase().includes(q)) return false;
+            }
+            if (appState.stateFilter === 'STAR' && !appState.starCodes[series.code]) return false;
+            if (appState.stateFilter === 'HEART' && !appState.heartCodes[series.code]) return false;
+
+            if (tier.score === 'UNRELEASED') return !!series.unreleased;
+            if (series.unreleased) return false;
+            return getMatchingColors(series, tier.score).length > 0;
+          });
+          if (items.length > 0) {
+            sections.push({
+              title: `${tier.title} — ${bannerTitle} (${items.length} 系列)`,
+              headerBg: tier.headerBg,
+              items,
+              overrideScore: tier.score,
+              tierKey
+            });
+          }
+        });
+      }
+
+      if (sections.length === 0) {
+        alert('目前沒有已選取的牌組可匯出，請先點選至少一個牌組或分數色塊。');
+        return;
+      }
+
+      const canvasW = padX * 2 + cols * cardW + (cols - 1) * gapX;
+      let totalH = headerH + 24;
+      sections.forEach(sec => {
+        const rows = Math.max(1, Math.ceil(sec.items.length / cols));
+        totalH += 44 + rows * cardH + (rows - 1) * gapY + 24;
+      });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = Math.max(320, totalH);
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#0f1117';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const grad = ctx.createLinearGradient(padX, 0, canvasW - padX, 0);
+      grad.addColorStop(0, '#dc2626');
+      grad.addColorStop(0.28, '#eab308');
+      grad.addColorStop(0.52, '#16a34a');
+      grad.addColorStop(0.76, '#0284c7');
+      grad.addColorStop(1, '#7e22ce');
+      drawRoundedRect(ctx, padX, 18, canvasW - padX * 2, 62, 12);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 26px "Noto Sans TC", sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bannerTitle, padX + 20, 49);
+
+      let curY = headerH + 14;
+      sections.forEach(sec => {
+        drawRoundedRect(ctx, padX, curY, canvasW - padX * 2, 34, 8);
+        ctx.fillStyle = sec.headerBg;
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 16px "Noto Sans TC", sans-serif';
+        ctx.fillText(sec.title, padX + 14, curY + 17);
+        curY += 46;
+
+        sec.items.forEach((series, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const x = padX + c * (cardW + gapX);
+          const y = curY + r * (cardH + gapY);
+
+          const isFullSat = isIconFullSaturation(series.code, sec.tierKey);
+          const isStar = !!appState.starCodes[series.code];
+          const isHeart = !!appState.heartCodes[series.code];
+
+          drawRoundedRect(ctx, x, y, cardW, cardH, 10);
+          ctx.fillStyle = '#141720';
+          ctx.fill();
+          ctx.lineWidth = isFullSat ? 2.5 : 1.5;
+          ctx.strokeStyle = isFullSat ? '#f59e0b' : '#2e3548';
+          ctx.stroke();
+
+          const pillAreaW = 42;
+          const artW = cardW - pillAreaW;
+
+          ctx.save();
+          drawRoundedRect(ctx, x + 1, y + 1, artW, cardH - 2, 8);
+          ctx.clip();
+
+          ctx.filter = isFullSat ? 'saturate(100%) brightness(1.04)' : 'saturate(30%) brightness(0.65)';
+
+          const imgEl = loadedImageElements[series.code];
+          if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+            try {
+              ctx.drawImage(imgEl, x, y, artW, cardH);
+            } catch (drawErr) {
+              ctx.fillStyle = '#1e2536';
+              ctx.fillRect(x, y, artW, cardH);
+            }
+          } else {
+            ctx.fillStyle = '#1e2536';
+            ctx.fillRect(x, y, artW, cardH);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '700 22px "Oswald", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(series.code, x + artW / 2, y + cardH / 2 - 6);
+            ctx.textAlign = 'left';
+          }
+
+          ctx.filter = 'none';
+
+          const bottomGrad = ctx.createLinearGradient(0, y + cardH - 34, 0, y + cardH);
+          bottomGrad.addColorStop(0, 'rgba(0,0,0,0)');
+          bottomGrad.addColorStop(1, 'rgba(0,0,0,0.92)');
+          ctx.fillStyle = bottomGrad;
+          ctx.fillRect(x, y + cardH - 34, artW, 34);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 11px "Noto Sans TC", sans-serif';
+          const shortName = series.name.length > 10 ? series.name.slice(0, 10) + '…' : series.name;
+          ctx.fillText(shortName, x + 7, y + cardH - 11);
+          ctx.restore();
+
+          if (series.unreleased) {
+            ctx.save();
+            ctx.filter = 'saturate(30%) brightness(0.82)';
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '700 11px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('未發售', x + artW + pillAreaW / 2, y + cardH / 2);
+            ctx.restore();
+            ctx.textAlign = 'left';
+          } else {
+            const visibleColors = getMatchingColors(series, sec.overrideScore);
+            const pillH = 22;
+            const pillGap = 4;
+            const totalPillsH = visibleColors.length * pillH + Math.max(0, visibleColors.length - 1) * pillGap;
+            let py = y + (cardH - totalPillsH) / 2;
+
+            visibleColors.forEach(color => {
+              const meta = COLOR_META[color];
+              const sc = series.scores[color];
+              const colorActive = isSlotSelected(series.code, color, sc);
+              ctx.save();
+              ctx.filter = colorActive ? 'saturate(100%) brightness(1.05)' : 'saturate(30%) brightness(0.82)';
+              drawRoundedRect(ctx, x + artW + 6, py, pillAreaW - 12, pillH, 5);
+              ctx.fillStyle = meta.hex;
+              ctx.fill();
+
+              ctx.fillStyle = meta.textHex;
+              ctx.font = '700 14px "Oswald", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(String(sc), x + artW + pillAreaW / 2, py + pillH / 2 + 1);
+              ctx.restore();
+              ctx.textAlign = 'left';
+              py += pillH + pillGap;
+            });
+          }
+
+          if (isStar) {
+            ctx.beginPath();
+            ctx.arc(x + 2, y + 2, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fill();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = '#111827';
+            ctx.font = '700 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('★', x + 2, y + 3);
+            ctx.textAlign = 'left';
+          }
+
+          if (isHeart) {
+            ctx.beginPath();
+            ctx.arc(x + 2, y + cardH - 2, 11, 0, Math.PI * 2);
+            ctx.fillStyle = '#ef4444';
+            ctx.fill();
+            ctx.strokeStyle = '#fecaca';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('♥', x + 2, y + cardH - 1);
+            ctx.textAlign = 'left';
+          }
+        });
+
+        const rows = Math.max(1, Math.ceil(sec.items.length / cols));
+        curY += rows * cardH + (rows - 1) * gapY + 24;
+      });
+
+      try {
+        const dataUrl = canvas.toDataURL('image/png');
+        document.getElementById('exportedPreviewImg').src = dataUrl;
+        document.getElementById('downloadPngLink').href = dataUrl;
+        document.getElementById('exportModal').classList.remove('hidden');
+      } catch (err) {
+        alert('匯出時發生圖片跨域限制，請確認圖檔與網頁位於同網域後再匯出。');
+        console.error(err);
+      }
+    }
+
+    document.getElementById('viewGridBtn').addEventListener('click', () => {
+      appState.viewMode = 'GRID';
+      savePersistedState();
+      renderAll();
+    });
+
+    document.getElementById('viewTierBtn').addEventListener('click', () => {
+      appState.viewMode = 'TIER';
+      savePersistedState();
+      renderAll();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      appState.searchQuery = e.target.value;
+      renderCards();
+    });
+
+    document.getElementById('selectAllBtn').addEventListener('click', () => {
+      selectAllSeries();
+    });
+
+    document.getElementById('deselectAllBtn').addEventListener('click', () => {
+      deselectAllSeries();
+    });
+
+    document.getElementById('resetBadgesBtn').addEventListener('click', () => {
+      appState.starCodes = {};
+      appState.heartCodes = {};
+      savePersistedState();
+      renderCards();
+    });
+
+    document.querySelectorAll('.state-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.stateFilter = btn.getAttribute('data-state-filter');
+        savePersistedState();
+        renderFilterControls();
+        renderCards();
+      });
+    });
+
+    document.getElementById('teamCapInput').addEventListener('change', (e) => {
+      const val = parseInt(e.target.value, 10);
+      appState.teamCap = isNaN(val) ? 12 : Math.max(1, val);
+      savePersistedState();
+      renderTeamBar();
+    });
+
+    document.getElementById('clearTeamBtn').addEventListener('click', () => {
+      appState.teamSlots = [];
+      deselectAllSeries();
+      renderTeamBar();
+    });
+
+    document.getElementById('closeExportModalBtn').addEventListener('click', () => {
+      document.getElementById('exportModal').classList.add('hidden');
+    });
+
+    window.onload = () => {
+      loadPersistedState();
+      document.getElementById('searchInput').value = appState.searchQuery || '';
+      renderAll();
+    };
+  </script>
+</body>
+</html>
